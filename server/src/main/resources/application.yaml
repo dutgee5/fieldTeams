@@ -1,0 +1,25 @@
+ktor:
+  deployment:
+    port: ${SERVER_PORT}
+  application:
+    modules:
+      - com.example.SerializationKt.configureSerialization
+      - com.example.SecurityKt.configureSecurity
+      - com.example.StatusPagesKt.configureStatusPages
+      - com.example.ExposedKt.configureExposed
+      - com.example.RoutingKt.configureRouting
+database:
+  url: ${DB_URL}
+  user: ${DB_USER}
+  password: ${DB_PASSWORD}
+
+jwt:
+  secret: ${JWT_SECRET}
+  issuer: ${JWT_ISSUER}
+  audience: ${JWT_AUDIENCE}
+  realm: ${JWT_REALM}
+  accessTtlSeconds: ${JWT_ACCESS_TTL_SECONDS}
+  refreshTtlSeconds: ${JWT_REFRESH_TTL_SECONDS}
+
+testMode:
+  enabled: ${TEST_MODE_ENABLED}
