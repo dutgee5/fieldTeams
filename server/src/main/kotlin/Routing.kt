@@ -2,6 +2,9 @@ package com.example
 
 import com.example.auth.AuthService
 import com.example.auth.authRoutes
+import com.example.sync.SyncService
+import com.example.sync.syncRoutes
+import com.example.sync.testRoutes
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.*
 import io.ktor.server.auth.authenticate
@@ -18,12 +21,12 @@ private data class WhoAmIResponse(
 )
 
 
-fun Application.configureRouting(authService: AuthService) {
+fun Application.configureRouting(authService: AuthService, syncService: SyncService, enableTestEndpoints: Boolean) {
     routing {
-      authRoutes(authService)
+        authRoutes(authService)
 
         authenticate("auth-jwt") {
-            get("/me"){
+            get("/me") {
                 val principal = call.principal<JWTPrincipal>()
                     ?: return@get call.respond(HttpStatusCode.Unauthorized)
 
@@ -35,6 +38,10 @@ fun Application.configureRouting(authService: AuthService) {
             }
 
             // syncRoutes
+            syncRoutes(syncService)
+        }
+        if (enableTestEndpoints) {
+            testRoutes()
         }
     }
 }
