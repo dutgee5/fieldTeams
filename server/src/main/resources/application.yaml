@@ -3,11 +3,7 @@ ktor:
     port: ${SERVER_PORT}
   application:
     modules:
-      - com.example.SerializationKt.configureSerialization
-      - com.example.SecurityKt.configureSecurity
-      - com.example.StatusPagesKt.configureStatusPages
-      - com.example.ExposedKt.configureExposed
-      - com.example.RoutingKt.configureRouting
+      - com.example.MainKt.module
 database:
   url: ${DB_URL}
   user: ${DB_USER}
