@@ -40,6 +40,8 @@ class SyncService(private val store: SyncStore) {
     suspend fun applyBatch(request: SyncRequest, userId: UUID? = null): SyncResponse {
         val results = mutableListOf<SyncOperationResultDto>()
 
+        var appliedOrProcessedCount = 0
+
         for (op in request.operations) {
             val existing = store.findProcessedOperation(op.operationId)
             if (existing != null) {
@@ -68,7 +70,13 @@ class SyncService(private val store: SyncStore) {
 
             store.saveProcessedOperation(op.operationId, userId, request.deviceId, outcome)
             results += outcome
+
+            appliedOrProcessedCount++
+            if (FaultController.shouldFailMidBatch(appliedOrProcessedCount)) {
+                throw MidBatchFaultException("simulated failMidBatch after $appliedOrProcessedCount ops")
+            }
         }
+
 
         return SyncResponse(results = results)
     }
@@ -165,3 +173,5 @@ class SyncService(private val store: SyncStore) {
             task = current
         )
 }
+
+class MidBatchFaultException(message: String) : RuntimeException(message)

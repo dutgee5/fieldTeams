@@ -24,31 +24,55 @@ fun Route.syncRoutes(syncService: SyncService) {
 
         route("/sync") {
             post {
-                when (FaultController.mode()) {
-                    FaultMode.NONE -> Unit
-                    FaultMode.DELAY -> kotlinx.coroutines.delay(FaultController.delayMillis().milliseconds)
-                    FaultMode.DROP_RESPONSE -> {
-                        call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("simulated dropResponse"))
-                        return@post
-                    }
-                    FaultMode.FAIL_MID_BATCH -> {
-                        call.respond(HttpStatusCode.InternalServerError, ErrorResponse("simulated failMidBatch"))
-                        return@post
-                    }
-                }
+
+                val principal = call.principal<JWTPrincipal>()
+                    ?: return@post call.respond(HttpStatusCode.Unauthorized)
+                val userId = principal.payload.subject?.let {
+                    runCatching { UUID.fromString(it) }.getOrNull()
+                } ?: return@post call.respond(HttpStatusCode.Unauthorized)
 
                 val req = runCatching { call.receive<SyncRequest>() }.getOrNull()
                 if (req == null || req.deviceId.isBlank()) {
-                    call.respond(HttpStatusCode.BadRequest, ErrorResponse("deviceId is required"))
-                    return@post
+                    return@post call.respond(
+                        HttpStatusCode.BadRequest,
+                        ErrorResponse("deviceId is required")
+                    )
                 }
 
-                val principal = call.principal<JWTPrincipal>()
-                val userId = principal?.subject?.let { runCatching { UUID.fromString(it) }.getOrNull() }
 
-                val res = syncService.applyBatch(req, userId)
-                call.respond(HttpStatusCode.OK, res)
+                when (FaultController.mode()) {
+                    FaultMode.NONE -> Unit
+                    FaultMode.DELAY -> kotlinx.coroutines.delay(FaultController.delayMillis().milliseconds)
+                    FaultMode.DROP_RESPONSE, FaultMode.FAIL_MID_BATCH -> Unit
+                }
+
+                val res = try {
+                    syncService.applyBatch(req, userId)
+                } catch (_: MidBatchFaultException) {
+                    return@post call.respond(
+                        HttpStatusCode.InternalServerError,
+                        ErrorResponse("simulated failMidBatch")
+                    )
+                }
+
+
+                when (FaultController.mode()) {
+                    FaultMode.DROP_RESPONSE -> {
+                        return@post
+                    }
+
+                    FaultMode.FAIL_MID_BATCH -> {
+                        return@post call.respond(
+                            HttpStatusCode.InternalServerError,
+                            ErrorResponse("simulated failMidBatch")
+                        )
+                    }
+
+                    else -> call.respond(HttpStatusCode.OK, res)
+                }
             }
+
         }
     }
 }
+

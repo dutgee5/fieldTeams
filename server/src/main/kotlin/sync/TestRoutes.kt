@@ -2,19 +2,16 @@ package com.example.sync
 
 
 import com.example.db.FieldRecordsTable
-import io.ktor.http.HttpStatusCode
-import io.ktor.server.application.call
-import io.ktor.server.request.receive
-import io.ktor.server.response.respond
-import io.ktor.server.routing.Route
-import io.ktor.server.routing.post
-import io.ktor.server.routing.route
+import io.ktor.http.*
+import io.ktor.server.request.*
+import io.ktor.server.response.*
+import io.ktor.server.routing.*
 import kotlinx.serialization.Serializable
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.experimental.newSuspendedTransaction
 import org.jetbrains.exposed.v1.jdbc.update
-import java.util.UUID
+import java.util.*
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.toKotlinUuid
 
@@ -28,7 +25,15 @@ data class ReassignRequest(
 @Serializable
 data class FaultRequest(
     val mode: FaultMode,
-    val delayMs: Long = 3000L
+    val delayMs: Long = 3000L,
+    val afterOperations: Int? = null
+)
+
+@Serializable
+data class FaultResponse(
+    val mode: FaultMode,
+    val delayMs: Long = 3000L,
+    val afterOperations: Int? = null,
 )
 
 @Serializable
@@ -92,7 +97,17 @@ fun Route.testRoutes() {
             }
 
             val safeDelay = req.delayMs.coerceIn(0L, 60_000L)
-            FaultController.set(req.mode, safeDelay)
+            val safeAfterOps = req.afterOperations?.coerceAtLeast(0)
+            FaultController.set(req.mode, safeDelay, safeAfterOps)
+
+            call.respond(
+                HttpStatusCode.OK,
+                FaultResponse(
+                    mode = FaultController.mode(),
+                    delayMs = FaultController.delayMillis(),
+                    afterOperations = FaultController.afterOperations()
+                )
+            )
         }
     }
 }

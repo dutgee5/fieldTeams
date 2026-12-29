@@ -40,7 +40,8 @@ data class TaskDto(
     val status: String,   // ASSIGNED | STARTED | COMPLETED
     val priority: String, // LOW | NORMAL | HIGH
     val teamId: String,
-    val notesCount: Int = 0
+    val notesCount: Int = 0,
+    val dueDate: String? = null,
 )
 
 @Serializable
