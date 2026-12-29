@@ -1,0 +1,43 @@
+# ---- Gradle & Build çıktıları (Backend + Android) ----
+.gradle/
+build/
+**/build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# ---- Android özel ----
+local.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+.cxx/
+captures/
+.externalNativeBuild/
+
+# ---- Keystore / İmzalama
+*.jks
+*.keystore
+keystore.properties
+
+# ---- IntelliJ IDEA & Android Studio ----
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+misc.xml
+deploymentTargetDropDown.xml
+
+# ---- Gizli dosyalar & Ortam değişkenleri ----
+.env
+.env.*
+!.env.example
+*.log
+
+# ---- İşletim Sistemi ----
+.DS_Store
+Thumbs.db
+desktop.ini
+
+server/src/main/resources/application-local.yaml
+
