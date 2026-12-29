@@ -33,6 +33,14 @@ dependencies {
 
     implementation("org.flywaydb:flyway-core:10.20.1")
     implementation("org.flywaydb:flyway-database-postgresql:10.20.1")
+    implementation("org.jetbrains.exposed:exposed-java-time:1.5.0")
+
+    implementation("org.springframework.security:spring-security-crypto:7.0.8")
+
+    implementation("org.slf4j:jcl-over-slf4j:2.0.16")
+
+
+
 
 
     implementation(libs.logback.classic)
