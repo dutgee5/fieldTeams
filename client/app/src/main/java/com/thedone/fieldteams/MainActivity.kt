@@ -15,6 +15,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.room.Room
+import com.thedone.fieldteams.data.local.AppDatabase
+import com.thedone.fieldteams.data.repo.TaskRepositoryImpl
+import com.thedone.fieldteams.data.sync.WorkManagerSyncScheduler
 import com.thedone.fieldteams.domain.repository.TaskRepository
 import com.thedone.fieldteams.domain.sync.SyncScheduler
 import com.thedone.fieldteams.domain.usecase.AddTaskNoteUseCase
@@ -37,8 +41,18 @@ class MainActivity : ComponentActivity() {
 
         val userId = "demo-user"
         val teamId = "ekip-a"
-        val repository: TaskRepository = FakeTaskRepository()
-        val syncScheduler: SyncScheduler = NoOpSyncScheduler()
+
+        val db = Room.databaseBuilder(
+            applicationContext,
+            AppDatabase::class.java,
+            "field_teams.db"
+        )
+            .addMigrations(AppDatabase.MIGRATION_1_2)
+            .build()
+
+
+        val repository: TaskRepository = TaskRepositoryImpl(db)
+        val syncScheduler: SyncScheduler = WorkManagerSyncScheduler(applicationContext)
 
         val updateStatus = UpdateTaskStatusUseCase(repository, syncScheduler)
         val changePriority = ChangeTaskPriorityUseCase(repository, syncScheduler)
