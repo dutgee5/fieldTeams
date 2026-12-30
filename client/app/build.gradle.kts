@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     id("com.google.devtools.ksp")
     id("androidx.room")
+    kotlin("plugin.serialization") version "2.1.0"
 }
 
 android {
@@ -57,6 +58,9 @@ dependencies {
     implementation(libs.androidx.room.ktx)
 
     implementation(libs.androidx.work.runtime.ktx)
+
+    implementation(libs.kotlinx.serialization.json)
+
     ksp(libs.androidx.room.compiler)
 
 
