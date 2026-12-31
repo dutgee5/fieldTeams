@@ -1,5 +1,6 @@
 package com.thedone.fieldteams.data.sync
 
+import android.util.Log
 import com.thedone.fieldteams.data.remote.SyncOperationDto
 import com.thedone.fieldteams.data.remote.SyncOperationResultDto
 import com.thedone.fieldteams.data.remote.SyncRequest
@@ -11,7 +12,7 @@ class SyncEngine(
     private val deviceId: String,
     private val local: SyncLocalStore,
     private val remote: SyncRemoteApi,
-    private val json: Json = Json { ignoreUnknownKeys = true }
+    private val json: Json = Json { ignoreUnknownKeys = true },
 ) {
 
     suspend fun syncAll(userId: String): SyncRunOutcome {
@@ -63,9 +64,12 @@ class SyncEngine(
 
     suspend fun pullChanges(userId: String): Boolean {
         val cursor = local.getCursor(userId)
-        val changes = runCatching { remote.fetchChanges(cursor) }.getOrElse {
+        val changes = runCatching { remote.fetchChanges(cursor) }.getOrElse { error ->
+            android.util.Log.e("SYNC", "GET /changes hata", error)
             return false
         }
+        Log.d("SYNC", "Gelen gorev=${changes.tasks.size}, teamIds=${changes.tasks.map { it.teamId }.distinct()}")
+
         local.saveChanges(changes.tasks, changes.notes)
         changes.nextCursor?.let { local.saveCursor(userId, it) }
         return true
@@ -79,6 +83,7 @@ class SyncEngine(
                 }
                 local.deleteOperation(res.operationId)
             }
+
             "conflict" -> {
                 local.markOperationResult(
                     operationId = res.operationId,
@@ -89,6 +94,7 @@ class SyncEngine(
                     serverPriority = res.task?.priority
                 )
             }
+
             "rejected" -> {
                 local.markOperationResult(
                     operationId = res.operationId,
@@ -99,6 +105,7 @@ class SyncEngine(
                     serverPriority = res.task?.priority
                 )
             }
+
             else -> {
                 local.markOperationFailed(listOf(res.operationId))
             }
