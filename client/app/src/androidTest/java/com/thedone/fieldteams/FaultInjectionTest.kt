@@ -1,0 +1,81 @@
+package com.thedone.fieldteams
+
+import com.thedone.fieldteams.data.remote.TaskDto
+import com.thedone.fieldteams.data.sync.LocalPendingOp
+import com.thedone.fieldteams.data.sync.SyncEngine
+import com.thedone.fieldteams.domain.model.OperationState
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.*
+import org.junit.Test
+
+class FaultInjectionTest {
+
+    @Test
+    fun dropResponse_retryDoesNotDuplicateNote() = runTest {
+        val server = FakeSyncServer().apply {
+            seedTask(
+                TaskDto(
+                    "t1",
+                    "Görev",
+                    "Açıklama",
+                    "ASSIGNED",
+                    "NORMAL",
+                    "ekip-a",
+                    "Ekip A",
+                    1
+                )
+            )
+            fault = SimulatedFault.DROP_RESPONSE
+        }
+        val local = FakeSyncLocalStore()
+        val engine = SyncEngine("dev-a", local, server)
+
+        local.enqueue(LocalPendingOp("op-note-1", "t1", "ADD_NOTE", 1, """{"text":"Tek not"}"""))
+
+        // İlk gönderimde yanıt düşer
+        assertFalse(engine.pushPending("u1"))
+        assertEquals(OperationState.FAILED, local.opStates["op-note-1"])
+        assertEquals(1, server.notes.size) // Sunucu kaydetmiş!
+
+        // Retry -> duplicate döner, not çoğalmaz
+        assertTrue(engine.pushPending("u1"))
+        assertEquals(1, server.notes.size)
+        assertEquals(1, server.appliedCountByOpId["op-note-1"])
+        assertNull(local.ops["op-note-1"])
+    }
+
+    @Test
+    fun failMidBatch_partialSaveThenCleanRetry() = runTest {
+        val server = FakeSyncServer().apply {
+            seedTask(
+                TaskDto(
+                    "t1",
+                    "Görev",
+                    "Açıklama",
+                    "ASSIGNED",
+                    "NORMAL",
+                    "ekip-a",
+                    "Ekip A",
+                    1
+                )
+            )
+            fault = SimulatedFault.FAIL_MID_BATCH
+            failAfterOperations = 2
+        }
+        val local = FakeSyncLocalStore()
+        val engine = SyncEngine("dev-a", local, server)
+
+        (1..5).forEach { i ->
+            local.enqueue(LocalPendingOp("op-$i", "t1", "ADD_NOTE", 1, """{"text":"Not $i"}"""))
+        }
+
+        // İlk 2 kaydedilir, 3.'de 500 döner
+        assertFalse(engine.pushPending("u1"))
+        assertEquals(2, server.notes.size)
+
+        // Retry -> ilk 2 duplicate, kalan 3 applied
+        assertTrue(engine.pushPending("u1"))
+        assertEquals(5, server.notes.size)
+        assertTrue(server.appliedCountByOpId.values.all { it == 1 })
+    }
+}
