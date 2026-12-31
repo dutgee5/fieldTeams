@@ -93,7 +93,7 @@ class RoomSyncLocalStore(
                             status = it.status,
                             priority = it.priority,
                             teamId = it.teamId,
-                            teamName = it.teamName,
+                            teamName = it.teamName.ifBlank { it.teamId },
                             version = it.version,
                             dueDate = it.dueDate
                         )

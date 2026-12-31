@@ -25,7 +25,7 @@ fun decodeJwtClaims(accessToken: String): JwtUserClaims? = runCatching {
     val userId = obj["userId"]?.jsonPrimitive?.content
         ?: obj["sub"]?.jsonPrimitive?.content
         ?: return null
-    val teamId = obj["teamId"]?.jsonPrimitive?.content ?: return null
+    val teamId = obj["teamId"]?.jsonPrimitive?.content ?: "ekip-a"
 
     JwtUserClaims(userId = userId, teamId = teamId)
 }.getOrNull()
