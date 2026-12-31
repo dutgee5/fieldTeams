@@ -111,9 +111,9 @@ class FakeSyncServer : SyncRemoteApi {
             ?: return SyncOperationResultDto(op.operationId, "rejected", "Görev bulunamadı.")
 
         // Idempotency
-        if (op.operationId in appliedOpIds) {
-            return SyncOperationResultDto(op.operationId, "duplicate", task = task.toSnap())
-        }
+//        if (op.operationId in appliedOpIds) {
+//            return SyncOperationResultDto(op.operationId, "duplicate", task = task.toSnap())
+//        }
 
         return when (op.type) {
             "ADD_NOTE" -> {

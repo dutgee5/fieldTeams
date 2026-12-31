@@ -6,6 +6,7 @@ import io.ktor.server.auth.authenticate
 import io.ktor.server.auth.jwt.JWTPrincipal
 import io.ktor.server.auth.principal
 import io.ktor.server.request.receive
+import io.ktor.server.request.receiveText
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
@@ -17,8 +18,24 @@ import kotlin.time.Duration.Companion.milliseconds
 fun Route.syncRoutes(syncService: SyncService) {
     authenticate("auth-jwt") {
         get("/changes") {
-            val cursor = call.request.queryParameters["cursor"]
-            val response = syncService.getChanges(cursor)
+
+            val rawCursor = call.request.queryParameters["cursor"]
+            if (!rawCursor.isNullOrBlank() && rawCursor.toLongOrNull() == null) {
+                call.respond(HttpStatusCode.BadRequest, ErrorResponse("Invalid cursor"))
+                return@get
+            }
+
+            val response = runCatching {
+                syncService.getChanges(rawCursor)
+            }.getOrElse { ex ->
+                call.application.environment.log.error("GET /changes failed for cursor=$rawCursor", ex)
+                call.respond(
+                    HttpStatusCode.InternalServerError,
+                    ErrorResponse("Failed to load changes")
+                )
+                return@get
+            }
+
             call.respond(HttpStatusCode.OK, response)
         }
 
@@ -31,8 +48,18 @@ fun Route.syncRoutes(syncService: SyncService) {
                     runCatching { UUID.fromString(it) }.getOrNull()
                 } ?: return@post call.respond(HttpStatusCode.Unauthorized)
 
-                val req = runCatching { call.receive<SyncRequest>() }.getOrNull()
-                if (req == null || req.deviceId.isBlank()) {
+
+                val req = try {
+                    call.receive<SyncRequest>()
+                } catch (e: Exception) {
+                    call.application.environment.log.warn("POST /sync deserialize failed: ${e.localizedMessage}", e)
+                    return@post call.respond(
+                        HttpStatusCode.BadRequest,
+                        ErrorResponse("invalid request body: ${e.message ?: "parse error"}")
+                    )
+                }
+
+                if (req.deviceId.isBlank()) {
                     return@post call.respond(
                         HttpStatusCode.BadRequest,
                         ErrorResponse("deviceId is required")

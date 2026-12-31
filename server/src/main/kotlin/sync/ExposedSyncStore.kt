@@ -9,6 +9,7 @@ import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greater
+import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.insertIgnore
 import org.jetbrains.exposed.v1.jdbc.select
@@ -94,15 +95,27 @@ class ExposedSyncStore(
         val uuid = parseKotlinUuid(task.id) ?: return@newSuspendedTransaction task
         val now = System.currentTimeMillis()
 
-        FieldRecordsTable.update({ FieldRecordsTable.id eq uuid }) {
+        val updateCount = FieldRecordsTable.update({ FieldRecordsTable.id eq uuid }) {
             it[status] = task.status
             it[priority] = task.priority
             it[teamId] = task.teamId
             it[version] = task.version
             it[updatedAtEpochMs] = now
         }
+        if (updateCount == 0) return@newSuspendedTransaction task
 
-        getTask(task.id) ?: task
+        val row = FieldRecordsTable
+            .selectAll()
+            .where { FieldRecordsTable.id eq uuid }
+            .firstOrNull() ?: return@newSuspendedTransaction task
+
+        val notesCount = TaskNotesTable
+            .select(TaskNotesTable.id)
+            .where { TaskNotesTable.taskId eq uuid }
+            .count()
+            .toInt()
+
+        row.toTaskDto(notesCount)
     }
 
     override suspend fun addNote(taskId: String, text: String): NoteDto = newSuspendedTransaction {
@@ -142,10 +155,18 @@ class ExposedSyncStore(
             .orderBy(TaskNotesTable.changeSeq, SortOrder.ASC)
             .toList()
 
-        val noteCounts = TaskNotesTable
-            .selectAll()
-            .groupBy { it[TaskNotesTable.taskId] }
-            .mapValues { it.value.size }
+        val taskIds = taskRows.map { it[FieldRecordsTable.id] }.distinct()
+
+
+        val noteCounts: Map<kotlin.uuid.Uuid, Int> = if (taskIds.isEmpty()) {
+            emptyMap()
+        } else {
+            TaskNotesTable
+                .select(TaskNotesTable.taskId)
+                .where { TaskNotesTable.taskId inList taskIds }
+                .groupBy { it[TaskNotesTable.taskId] }
+                .mapValues { it.value.size }
+        }
 
         val tasks = taskRows.map { row ->
             row.toTaskDto(noteCounts[row[FieldRecordsTable.id]] ?: 0)

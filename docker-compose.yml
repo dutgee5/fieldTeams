@@ -1,14 +1,14 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: fieldteams-postgres
     restart: unless-stopped
+    container_name: fieldteams-postgres
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-fieldteams}
       POSTGRES_USER: ${POSTGRES_USER:-fieldteams}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fieldteams}
     ports:
-      - "${DB_PORT:-5432}:5432"
+      - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -17,5 +17,33 @@ services:
       timeout: 5s
       retries: 10
 
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    container_name: fieldteams-server
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-fieldteams}
+      DB_USER: ${POSTGRES_USER:-fieldteams}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-fieldteams}
+      POSTGRES_DB: ${POSTGRES_DB:-fieldteams}
+      POSTGRES_USER: ${POSTGRES_USER:-fieldteams}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fieldteams}
+      JWT_ACCESS_TTL_SECONDS: "120"
+      JWT_AUDIENCE: field-teams-client
+      JWT_ISSUER: field-teams-server
+      JWT_REALM: field-teams
+      JWT_REFRESH_TTL_SECONDS: "86400"
+      JWT_SECRET: 6bc6e373158305212f876c673b051a3e
+      SERVER_PORT: "8080"
+      TEST_MODE_ENABLED: "true"
+    ports:
+      - "8080:8080"
+
 volumes:
   postgres_data:
+    name: fieldteams_postgres_data

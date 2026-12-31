@@ -4,14 +4,14 @@ import com.thedone.fieldteams.data.remote.TaskDto
 import com.thedone.fieldteams.data.sync.LocalPendingOp
 import com.thedone.fieldteams.data.sync.SyncEngine
 import com.thedone.fieldteams.domain.model.OperationState
-import kotlinx.coroutines.test.runTest
-import org.junit.Assert.*
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert
 import org.junit.Test
 
 class FaultInjectionTest {
 
     @Test
-    fun dropResponse_retryDoesNotDuplicateNote() = runTest {
+    fun dropResponse_retryDoesNotDuplicateNote() = runBlocking {
         val server = FakeSyncServer().apply {
             seedTask(
                 TaskDto(
@@ -33,19 +33,19 @@ class FaultInjectionTest {
         local.enqueue(LocalPendingOp("op-note-1", "t1", "ADD_NOTE", 1, """{"text":"Tek not"}"""))
 
         // İlk gönderimde yanıt düşer
-        assertFalse(engine.pushPending("u1"))
-        assertEquals(OperationState.FAILED, local.opStates["op-note-1"])
-        assertEquals(1, server.notes.size) // Sunucu kaydetmiş!
+        Assert.assertFalse(engine.pushPending("u1"))
+        Assert.assertEquals(OperationState.FAILED, local.opStates["op-note-1"])
+        Assert.assertEquals(1, server.notes.size) // Sunucu kaydetmiş!
 
         // Retry -> duplicate döner, not çoğalmaz
-        assertTrue(engine.pushPending("u1"))
-        assertEquals(1, server.notes.size)
-        assertEquals(1, server.appliedCountByOpId["op-note-1"])
-        assertNull(local.ops["op-note-1"])
+        Assert.assertTrue(engine.pushPending("u1"))
+        Assert.assertEquals(1, server.notes.size)
+        Assert.assertEquals(1, server.appliedCountByOpId["op-note-1"])
+        Assert.assertNull(local.ops["op-note-1"])
     }
 
     @Test
-    fun failMidBatch_partialSaveThenCleanRetry() = runTest {
+    fun failMidBatch_partialSaveThenCleanRetry() = runBlocking {
         val server = FakeSyncServer().apply {
             seedTask(
                 TaskDto(
@@ -70,12 +70,12 @@ class FaultInjectionTest {
         }
 
         // İlk 2 kaydedilir, 3.'de 500 döner
-        assertFalse(engine.pushPending("u1"))
-        assertEquals(2, server.notes.size)
+        Assert.assertFalse(engine.pushPending("u1"))
+        Assert.assertEquals(2, server.notes.size)
 
         // Retry -> ilk 2 duplicate, kalan 3 applied
-        assertTrue(engine.pushPending("u1"))
-        assertEquals(5, server.notes.size)
-        assertTrue(server.appliedCountByOpId.values.all { it == 1 })
+        Assert.assertTrue(engine.pushPending("u1"))
+        Assert.assertEquals(5, server.notes.size)
+        Assert.assertTrue(server.appliedCountByOpId.values.all { it == 1 })
     }
 }
