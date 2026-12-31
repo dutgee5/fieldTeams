@@ -1,6 +1,5 @@
 package com.thedone.fieldteams
 
-
 import com.thedone.fieldteams.data.remote.*
 import com.thedone.fieldteams.data.sync.LocalPendingOp
 import com.thedone.fieldteams.data.sync.SyncEngine
@@ -8,18 +7,22 @@ import com.thedone.fieldteams.domain.model.OperationState
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 import java.util.concurrent.atomic.AtomicInteger
 
 class SyncEngineScenarioTest {
 
-    private fun baseTask(id: String = "t1", status: String = "ASSIGNED", priority: String = "NORMAL", version: Long = 1) =
-        TaskDto(id, "Görev", "Açıklama", status, priority, "ekip-a", "Ekip A", version)
+    private fun baseTask(
+        id: String = "t1",
+        status: String = "ASSIGNED",
+        priority: String = "NORMAL",
+        version: Long = 1
+    ) = TaskDto(id, "Görev", "Açıklama", status, priority, "ekip-a", "Ekip A", version)
 
     @Test
-    fun batchOf10_with6thRejected_handlesEachIndividually() = runTest {
+    fun batchOf10_with6thRejected_handlesEachIndividually() = runBlocking {
         val server = FakeSyncServer().apply { seedTask(baseTask()) }
         val local = FakeSyncLocalStore()
         val engine = SyncEngine("dev-a", local, server)
@@ -27,7 +30,7 @@ class SyncEngineScenarioTest {
         repeat(10) { i ->
             val idx = i + 1
             if (idx == 6) {
-                // Notsuz COMPLETED -> rejected olmalı
+                // ASSIGNED -> COMPLETED adım atlama -> rejected olmalı
                 local.enqueue(LocalPendingOp("op-$idx", "t1", "CHANGE_STATUS", 1, """{"status":"COMPLETED"}"""))
             } else {
                 local.enqueue(LocalPendingOp("op-$idx", "t1", "ADD_NOTE", 1, """{"text":"Not $idx"}"""))
@@ -42,7 +45,22 @@ class SyncEngineScenarioTest {
     }
 
     @Test
-    fun twoClientsChangePriority_secondGetsConflict() = runTest {
+    fun startedTaskWithoutNotes_cannotBeCompleted() = runBlocking {
+        val server = FakeSyncServer().apply {
+            seedTask(baseTask(status = "STARTED", version = 1))
+        }
+        val local = FakeSyncLocalStore()
+        val engine = SyncEngine("dev-a", local, server)
+
+        local.enqueue(LocalPendingOp("op-complete", "t1", "CHANGE_STATUS", 1, """{"status":"COMPLETED"}"""))
+        assertTrue(engine.pushPending("u1"))
+
+        assertEquals(OperationState.REJECTED, local.opStates["op-complete"])
+        assertEquals("STARTED", server.tasks["t1"]?.status)
+    }
+
+    @Test
+    fun twoClientsChangePriority_secondGetsConflict() = runBlocking {
         val server = FakeSyncServer().apply { seedTask(baseTask(priority = "NORMAL", version = 1)) }
         val localA = FakeSyncLocalStore()
         val localB = FakeSyncLocalStore()
@@ -61,7 +79,7 @@ class SyncEngineScenarioTest {
     }
 
     @Test
-    fun completedTaskRejectsOfflinePriorityChange() = runTest {
+    fun completedTaskRejectsOfflinePriorityChange() = runBlocking {
         val server = FakeSyncServer().apply { seedTask(baseTask(status = "STARTED", version = 2)) }
         val localA = FakeSyncLocalStore()
         val localB = FakeSyncLocalStore()
@@ -80,7 +98,7 @@ class SyncEngineScenarioTest {
     }
 
     @Test
-    fun expiredToken_5ConcurrentRequests_singleRefreshCall() = runTest {
+    fun expiredToken_5ConcurrentRequests_singleRefreshCall() = runBlocking {
         val refreshCount = AtomicInteger(0)
         val store = InMemoryTokenStore().apply {
             saveTokens(AuthTokens("expired-token", "refresh-1"))

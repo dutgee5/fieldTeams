@@ -1,9 +1,10 @@
 package com.thedone.fieldteams
 
+
 import com.thedone.fieldteams.data.remote.TaskDto
 import com.thedone.fieldteams.data.sync.LocalPendingOp
 import com.thedone.fieldteams.data.sync.SyncEngine
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 import kotlin.random.Random
@@ -11,12 +12,23 @@ import kotlin.random.Random
 class SeededRandomChaosTest {
 
     @Test
-    fun twoClients_1000Rounds_preservesAllInvariants() = runTest {
+    fun twoClients_1000Rounds_preservesAllInvariants() = runBlocking {
         val seed = 20261231L
         val rng = Random(seed)
 
         val server = FakeSyncServer().apply {
-            seedTask(TaskDto("t1", "Görev 1", "Açıklama", "ASSIGNED", "NORMAL", "ekip-a", "Ekip A", 1))
+            seedTask(
+                TaskDto(
+                    "t1",
+                    "Görev 1",
+                    "Açıklama",
+                    "ASSIGNED",
+                    "NORMAL",
+                    "ekip-a",
+                    "Ekip A",
+                    1
+                )
+            )
         }
         val localA = FakeSyncLocalStore()
         val localB = FakeSyncLocalStore()
@@ -37,15 +49,41 @@ class SeededRandomChaosTest {
             when (rng.nextInt(3)) {
                 0 -> {
                     createdNotes += opId
-                    targetLocal.enqueue(LocalPendingOp(opId, "t1", "ADD_NOTE", knownVersion, """{"text":"Not $round"}"""))
+                    targetLocal.enqueue(
+                        LocalPendingOp(
+                            opId,
+                            "t1",
+                            "ADD_NOTE",
+                            knownVersion,
+                            """{"text":"Not $round"}"""
+                        )
+                    )
                 }
+
                 1 -> {
                     val status = statusOrder[rng.nextInt(statusOrder.size)]
-                    targetLocal.enqueue(LocalPendingOp(opId, "t1", "CHANGE_STATUS", knownVersion, """{"status":"$status"}"""))
+                    targetLocal.enqueue(
+                        LocalPendingOp(
+                            opId,
+                            "t1",
+                            "CHANGE_STATUS",
+                            knownVersion,
+                            """{"status":"$status"}"""
+                        )
+                    )
                 }
+
                 2 -> {
                     val prio = listOf("LOW", "NORMAL", "HIGH")[rng.nextInt(3)]
-                    targetLocal.enqueue(LocalPendingOp(opId, "t1", "CHANGE_PRIORITY", knownVersion, """{"priority":"$prio"}"""))
+                    targetLocal.enqueue(
+                        LocalPendingOp(
+                            opId,
+                            "t1",
+                            "CHANGE_PRIORITY",
+                            knownVersion,
+                            """{"priority":"$prio"}"""
+                        )
+                    )
                 }
             }
 

@@ -4,14 +4,14 @@ import com.thedone.fieldteams.data.remote.TaskDto
 import com.thedone.fieldteams.data.sync.LocalPendingOp
 import com.thedone.fieldteams.data.sync.SyncEngine
 import com.thedone.fieldteams.domain.model.OperationState
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 
 class FaultInjectionTest {
 
     @Test
-    fun dropResponse_retryDoesNotDuplicateNote() = runTest {
+    fun dropResponse_retryDoesNotDuplicateNote() = runBlocking {
         val server = FakeSyncServer().apply {
             seedTask(
                 TaskDto(
@@ -45,7 +45,7 @@ class FaultInjectionTest {
     }
 
     @Test
-    fun failMidBatch_partialSaveThenCleanRetry() = runTest {
+    fun failMidBatch_partialSaveThenCleanRetry() = runBlocking {
         val server = FakeSyncServer().apply {
             seedTask(
                 TaskDto(
